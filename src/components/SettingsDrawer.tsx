@@ -26,6 +26,7 @@ import type {
 import { buildSheetPlan, parsePageRange } from '../engine/pdfImposition';
 import { calculateItemCost, formatMoney } from '../utils/pricing';
 import { normalizeDigits } from '../utils/security';
+import { PrinterSelectorCard } from './PrinterSelectorCard';
 
 interface SettingsDrawerProps {
   item: QueueItem;
@@ -266,6 +267,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
 
         {/* Scrollable Settings Content */}
         <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-4 space-y-4">
+          <PrinterSelectorCard />
+
           {/* 1. Page Range Selection */}
           <section className="fluent-card rounded-2xl p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">

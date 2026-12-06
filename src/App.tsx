@@ -45,10 +45,6 @@ import {
 } from './engine/fileConverter';
 import { generateImposedPdf, parsePageRange } from './engine/pdfImposition';
 import { evictPdfCache } from './engine/pdfRenderer';
-import {
-  isCapacitorNative,
-  writeAndSharePdfCapacitor,
-} from './engine/nativePrint';
 import { BrandMark } from './components/BrandMark';
 import { SplashScreen } from './components/SplashScreen';
 import { PasswordGate } from './components/PasswordGate';
@@ -426,23 +422,8 @@ export function App() {
         (prog) => setPrintProgress(prog)
       );
 
-      // When running inside Capacitor Android/iOS (Capacitor.isNativePlatform()),
-      // write the real pdf-lib output PDF directly to Directory.Cache via @capacitor/filesystem
-      // and open/share immediately via @capacitor/share so Android Print Service / PDF Viewer
-      // displays all pages cleanly with zero blank pages.
-      if (isCapacitorNative()) {
-        setPrintProgress({
-          phase: 'finalizing',
-          percent: 99,
-          message: 'جاري حفظ ملف PDF في ذاكرة التطبيق وفتح خدمة الطباعة...',
-          currentFileIndex: queue.length - 1,
-          totalFiles: queue.length,
-          currentFileName: job.fileName,
-        });
-        const nativeRes = await writeAndSharePdfCapacitor(job);
-        setPrintStatusMessage(nativeRes.message ?? nativeRes.error ?? null);
-      }
-
+      // Let the user choose the saved printer and dispatch mode from the output panel.
+      // The custom Android bridge receives this exact processed multi-page PDF.
       setGeneratedJob(job);
     } catch (err) {
       setPrintError(
@@ -1045,6 +1026,7 @@ export function App() {
           job={generatedJob}
           error={printError}
           initialStatusMessage={printStatusMessage}
+          printSettings={selectedItem?.settings}
           currencyLabel={pricing.currencyLabel}
           onClose={() => {
             setPrintModalOpen(false);

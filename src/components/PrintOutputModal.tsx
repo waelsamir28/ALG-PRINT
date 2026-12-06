@@ -15,7 +15,7 @@ import {
   Smartphone,
   X,
 } from 'lucide-react';
-import type { GeneratedPrintJob, ImpositionProgress } from '../types/print';
+import type { GeneratedPrintJob, ImpositionProgress, PrintSettings } from '../types/print';
 import {
   canWebSharePdf,
   downloadPdfJob,
@@ -24,7 +24,13 @@ import {
   openPdfInNativeViewer,
   sharePdfFile,
   writeAndSharePdfCapacitor,
+  writePdfToCapacitorCache,
 } from '../engine/nativePrint';
+import {
+  getPrinterPreferences,
+  printPdfFile,
+  sendDirectToIp,
+} from '../services/printerService';
 import { evictPdfCache, renderPdfPageDataUrl } from '../engine/pdfRenderer';
 import { formatMoney } from '../utils/pricing';
 
@@ -33,6 +39,7 @@ interface PrintOutputModalProps {
   job: GeneratedPrintJob | null;
   error: string | null;
   initialStatusMessage?: string | null;
+  printSettings?: Pick<PrintSettings, 'paperSize' | 'duplex' | 'copies' | 'color'>;
   currencyLabel: string;
   onClose: () => void;
 }
@@ -42,6 +49,7 @@ export const PrintOutputModal: React.FC<PrintOutputModalProps> = ({
   job,
   error,
   initialStatusMessage = null,
+  printSettings,
   currencyLabel,
   onClose,
 }) => {
@@ -139,6 +147,43 @@ export const PrintOutputModal: React.FC<PrintOutputModalProps> = ({
             'تعذر فتح خدمة الطباعة الأصلية — جرب الحفظ في المستندات.'
         );
       }
+    } finally {
+      setDispatching(false);
+    }
+  };
+
+  const handleSelectedPrinterPrint = async () => {
+    if (!job) return;
+    setDispatching(true);
+    setStatusMessage(null);
+    try {
+      const preferences = getPrinterPreferences();
+      const cached = await writePdfToCapacitorCache(job);
+      if (preferences.mode === 'direct') {
+        if (!preferences.printer.ip) {
+          throw new Error('اختر طابعة شبكة أو أضف عنوان IP قبل الإرسال المباشر.');
+        }
+        const result = await sendDirectToIp({
+          filePath: cached.uri,
+          ip: preferences.printer.ip,
+          port: 9100,
+        });
+        setStatusMessage(result.message || `تم إرسال PDF إلى ${preferences.printer.ip}:9100.`);
+      } else {
+        const result = await printPdfFile({
+          filePath: cached.uri,
+          printerName: preferences.printer.name,
+          printerIp: preferences.printer.ip || undefined,
+          paperSize: printSettings?.paperSize ?? 'A4',
+          duplex: printSettings?.duplex ?? 'simplex',
+          copies: printSettings?.copies ?? 1,
+          color: printSettings?.color ?? 'bw',
+          pageCount: job.totalOutputPdfPages,
+        });
+        setStatusMessage(result.message || 'تم فتح نظام الطباعة الأصلي على Android.');
+      }
+    } catch (error) {
+      setStatusMessage(error instanceof Error ? error.message : 'تعذرت الطباعة بالطابعة المحددة.');
     } finally {
       setDispatching(false);
     }
@@ -331,19 +376,29 @@ export const PrintOutputModal: React.FC<PrintOutputModalProps> = ({
                     <button
                       type="button"
                       disabled={dispatching}
-                      onClick={handleCapacitorPrint}
+                      onClick={handleSelectedPrinterPrint}
                       className="fluent-btn-primary w-full h-12 rounded-xl text-[13.5px] font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer"
                     >
                       {dispatching ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
                       ) : (
-                        <Smartphone className="w-4 h-4" />
+                        <Printer className="w-4 h-4" />
                       )}
                       <span>
                         {dispatching
-                          ? 'جاري فتح خدمة الطباعة...'
-                          : 'فتح للطباعة الآن (Android Print / PDF)'}
+                          ? 'جاري إرسال ملف الطباعة...'
+                          : 'طباعة بالطابعة المحددة'}
                       </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={dispatching}
+                      onClick={handleCapacitorPrint}
+                      className="fluent-btn-secondary w-full h-10 rounded-xl text-[11.5px] font-bold text-[#0067C0] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Smartphone className="w-3.5 h-3.5" />
+                      <span>بديل: فتح PDF في خدمات Android / المشاركة</span>
                     </button>
 
                     <button
