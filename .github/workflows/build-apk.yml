@@ -83,7 +83,7 @@ jobs:
           build_status=${PIPESTATUS[0]}
           set -e
           if [ "$build_status" -ne 0 ]; then
-            build_log="$(tail -n 25 /tmp/gradle-build.log | tr '\n' ' ')"
+            build_log="$(grep -E '^\\* What went wrong:|^Execution failed|^> |^Could not|^Error:' /tmp/gradle-build.log | tail -n 20 | tr '\n' ' ')"
             echo "::error title=Gradle build failure::$build_log"
             exit "$build_status"
           fi
